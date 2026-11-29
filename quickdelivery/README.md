@@ -16,6 +16,30 @@ python -m streamlit run quickdelivery/app.py
 The Restaurants, Cart and Orders tabs work **without Gemini**. The AI
 recommendation tab uses Gemini and consumes API tokens.
 
+
+## User Interface
+
+QuickDelivery provides five tabs:
+
+- **Restaurants:** Browse restaurants and menus, select quantities,
+  and add food items to the cart.
+- **Cart & checkout:** View cart items, quantities, prices, and totals
+  in a readable layout. Users can clear the cart or confirm a
+  simulated order.
+- **Orders:** View order IDs, totals, and current order statuses.
+- **AI recommendation:** Get AI-assisted food recommendations with
+  prices and simulated delivery estimates. Agent explanations and
+  LLM usage details are available in expandable sections.
+- **MCP trace:** Inspect MCP tool calls and their execution status.
+
+The UI uses simple Streamlit components to present cart items,
+orders, and AI recommendations as readable cards instead of
+raw JSON data.
+
+These UI improvements do not change the existing MCP tools,
+agent logic, or backend services.
+
+
 ## Architecture
 
 ```text

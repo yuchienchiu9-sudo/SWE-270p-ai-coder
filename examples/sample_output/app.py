@@ -1,3 +1,9 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
+# AI-generated sample output: produced by the AI Coder pipeline and kept as a
+# reference example; the code below is not hand-written.
 import time
 import streamlit as st
 from models import INITIAL_RESTAURANTS
@@ -188,6 +194,7 @@ def main():
 
         @st.fragment(run_every="2s")
         def render_orders_fragment():
+            """Refresh order statuses and render each order, newest first; reruns every 2 seconds."""
             # Update order statuses based on elapsed time
             order_mgr.update_order_statuses()
 

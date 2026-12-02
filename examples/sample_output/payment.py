@@ -1,3 +1,9 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
+# AI-generated sample output: produced by the AI Coder pipeline and kept as a
+# reference example; the code below is not hand-written.
 import re
 from datetime import datetime
 

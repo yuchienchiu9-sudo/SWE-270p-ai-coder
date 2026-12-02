@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """Deterministic QuickDelivery business logic shared by MCP tools.
 
 This is intentionally a DEMO: restaurants, coordinates, prices, ETA, and payment
@@ -27,6 +31,7 @@ RESTAURANTS = [
 
 
 def _connect():
+    """Open the SQLite database, creating its folder and the carts/orders tables if needed."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
@@ -42,19 +47,23 @@ def list_restaurants() -> list[dict]:
 
 
 def _restaurant(restaurant_id: str) -> dict:
+    """Return the catalog entry for restaurant_id; raise ValueError if it is unknown."""
     return next((r for r in RESTAURANTS if r["id"] == restaurant_id), None) or _error("Unknown restaurant")
 
 
 def _error(message: str):
+    """Raise ValueError(message); lets lookups fail inside an expression."""
     raise ValueError(message)
 
 
 def get_menu(restaurant_id: str) -> dict:
+    """Return a restaurant's ID, name and a copy of its menu items."""
     r = _restaurant(restaurant_id)
     return {"restaurant_id": r["id"], "name": r["name"], "items": [dict(item) for item in r["menu"]]}
 
 
 def search_dishes(max_price: float = 25, spicy_only: bool = False) -> list[dict]:
+    """Return dishes priced at or below max_price (optionally spicy only); max_price must be a positive finite number."""
     if isinstance(max_price, bool) or not isinstance(max_price, (float, int)) or not math.isfinite(max_price) or max_price <= 0:
         raise ValueError("max_price must be positive")
     return [{"restaurant_id": r["id"], "restaurant": r["name"], **item} for r in RESTAURANTS for item in r["menu"] if item["price"] <= max_price and (not spicy_only or item["spicy"])]
@@ -74,15 +83,18 @@ def estimate_delivery(restaurant_id: str, destination: str) -> dict:
 
 
 def _item(restaurant_id: str, item_id: str) -> dict:
+    """Return a menu item of the given restaurant; raise ValueError if it does not belong there."""
     return next((i for i in _restaurant(restaurant_id)["menu"] if i["id"] == item_id), None) or _error("Unknown item for restaurant")
 
 
 def _session(session_id: str):
+    """Validate a session ID: 1-80 characters, letters, digits, '-' or '_' only."""
     if not isinstance(session_id, str) or not 1 <= len(session_id) <= 80 or not all(c.isalnum() or c in "-_" for c in session_id):
         raise ValueError("Invalid session ID")
 
 
 def add_to_cart(session_id: str, restaurant_id: str, item_id: str, quantity: int) -> dict:
+    """Add 1-99 units of an item to the session's cart (single restaurant per cart) and return the cart."""
     _session(session_id)
     if type(quantity) is not int or quantity < 1 or quantity > 99:
         raise ValueError("quantity must be an integer between 1 and 99")
@@ -96,6 +108,7 @@ def add_to_cart(session_id: str, restaurant_id: str, item_id: str, quantity: int
 
 
 def get_cart(session_id: str) -> dict:
+    """Return the session's cart items with per-item subtotals and the cart total."""
     _session(session_id)
     with _connect() as conn:
         rows = conn.execute("SELECT restaurant_id,item_id,quantity FROM carts WHERE session_id=? ORDER BY item_id", (session_id,)).fetchall()
@@ -107,6 +120,7 @@ def get_cart(session_id: str) -> dict:
 
 
 def clear_cart(session_id: str) -> dict:
+    """Remove every item from the session's cart and return the now-empty cart."""
     _session(session_id)
     with _connect() as conn:
         conn.execute("DELETE FROM carts WHERE session_id=?", (session_id,))
@@ -133,6 +147,7 @@ def place_order(session_id: str, confirmed: bool = False) -> dict:
 
 
 def list_orders(session_id: str) -> list[dict]:
+    """Return the session's orders, newest first, with a simulated status that advances every 10 seconds."""
     _session(session_id)
     with _connect() as conn:
         rows = conn.execute("SELECT * FROM orders WHERE session_id=? ORDER BY created_at DESC", (session_id,)).fetchall()

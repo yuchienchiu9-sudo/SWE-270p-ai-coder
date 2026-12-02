@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """File-based RPC between a containerized job worker and the host test runner.
 
 The host owns Docker. No Docker socket, API key or host home directory is mounted
@@ -32,11 +36,13 @@ _REPLACE_MAX_DELAY_S = 0.1
 
 
 def _lock_for(path: Path) -> threading.Lock:
+    """Return the shared in-process lock assigned to a normalized file path."""
     key = os.path.normcase(os.path.abspath(path))
     return _FILE_LOCKS[hash(key) % len(_FILE_LOCKS)]
 
 
 def _is_transient_windows_lock(exc: OSError) -> bool:
+    """Return True only for short-lived Windows access-denied or sharing-violation errors."""
     return _ON_WINDOWS and getattr(exc, "winerror", None) in _TRANSIENT_WINERRORS
 
 
@@ -60,6 +66,7 @@ def _locked_with_retry(path: Path, operation):
 
 
 def _read_bytes(path: Path) -> bytes:
+    """Read a file's whole content as bytes."""
     # Open, read and close at once: the handle that blocks a Windows replace is
     # held as briefly as possible.
     with open(path, "rb") as handle:

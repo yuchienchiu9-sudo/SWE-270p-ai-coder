@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 # Trusted AI Coder worker (NOT the generated-code sandbox).
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONUNBUFFERED=1

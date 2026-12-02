@@ -64,6 +64,7 @@ def resolve_dependencies(run: Path) -> tuple[str, ...]:
 
 
 def image_for_dependencies(packages: tuple[str, ...]) -> str:
+    """Return the base sandbox image tag, or a deterministic tag derived from a hash of the approved package pins."""
     if not packages:
         return "ai-coder-test-sandbox:local"
     digest = hashlib.sha256("\n".join(packages).encode("utf-8")).hexdigest()[:16]

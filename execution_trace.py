@@ -15,6 +15,7 @@ class ExecutionTrace:
     """Record MCP tool calls; save snapshots inside the generated run folder."""
 
     def __init__(self) -> None:
+        """Start with no recorded events and no output file until a run folder is set."""
         self.events: list[dict] = []
         self._output: Path | None = None
 

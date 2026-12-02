@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """Offline, no Docker/Gemini needed: concurrent job isolation and broker checks."""
 import json
 import threading
@@ -13,6 +17,7 @@ from batch_rpc import atomic_json, read_json
 
 
 def test_demo_specs_are_three_distinct_projects():
+    """The demo catalog lists three distinct Markdown specs, QuickDelivery first."""
     assert {name for name, _ in DEMO_PROJECTS} == {"QuickDelivery", "BudgetMaster", "GroupChat"}
     assert all(path.endswith(".md") for _, path in DEMO_PROJECTS)
     assert all("Requirements:" in load_demo_spec(path) for _, path in DEMO_PROJECTS)
@@ -20,15 +25,18 @@ def test_demo_specs_are_three_distinct_projects():
 
 
 def test_broker_rejects_unapproved_commands():
+    """Only the approved pytest command passes the broker allowlist."""
     assert allowed_verification_args(["-m", "pytest", "test_app.py", "-q", "-p", "no:cacheprovider"])
     assert not allowed_verification_args(["-c", "import os; print(os.environ)"])
     assert not allowed_verification_args(["-m", "pytest", "../../other-job/test_app.py"])
 
 
 def test_worker_requests_are_isolated(tmp_path):
+    """Three jobs get unique IDs and folders and each reports its own completion."""
     manager = BatchManager(tmp_path)
     # Simulate three worker completions without Docker or LLM.
     def fake_worker(job):
+        """Stand-in for _run_job: write a completed progress file for the job."""
         atomic_json(job.folder / "progress.json", {"status": "COMPLETED", "percent": 100,
                                                      "message": job.name})
         job.status = "COMPLETED"
@@ -48,6 +56,7 @@ def test_worker_requests_are_isolated(tmp_path):
 
 
 def test_broker_rejects_bad_run_id_without_executing_code(tmp_path):
+    """A path-traversal run ID yields an error response and never runs code."""
     manager = BatchManager(tmp_path)
     folder = tmp_path / "job_bad"
     folder.mkdir()
@@ -64,6 +73,7 @@ def test_broker_rejects_bad_run_id_without_executing_code(tmp_path):
 
 
 def test_atomic_json_write(tmp_path):
+    """Concurrent atomic writes leave one valid document and no temp files."""
     path = tmp_path / "trace.json"
     with ThreadPoolExecutor(max_workers=3) as pool:
         list(pool.map(lambda i: atomic_json(path, {"job": i}), range(12)))
@@ -83,6 +93,7 @@ def _run_reader_during_writes(path, payload, writes=200, writers=8):
     errors = []
 
     def reader():
+        """Read the file in a tight loop, recording job numbers and any failure."""
         try:
             while not stop.is_set():
                 data = read_json(path)  # must never be truncated/half-written JSON
@@ -135,6 +146,7 @@ def test_open_reader_never_blocks_replace_with_windows_semantics(tmp_path, monke
     collisions = []
 
     def windows_like_read(p):
+        """Read the file while counting it as an open handle."""
         nonlocal open_handles
         with counter:
             open_handles += 1
@@ -146,6 +158,7 @@ def test_open_reader_never_blocks_replace_with_windows_semantics(tmp_path, monke
                 open_handles -= 1
 
     def windows_like_replace(src, dst):
+        """Fail with WinError 5 if the target is replaced while a reader has it open."""
         if Path(dst) == path and open_handles:
             collisions.append(dst)
             raise _win_error(5)
@@ -169,6 +182,7 @@ def test_read_json_retries_transient_windows_lock_then_reads(tmp_path, monkeypat
     failures = [_win_error(32), _win_error(5)]
 
     def flaky_read(p):
+        """Raise the queued Windows lock errors before reading normally."""
         if failures:
             raise failures.pop(0)
         return real_read(p)
@@ -180,6 +194,7 @@ def test_read_json_retries_transient_windows_lock_then_reads(tmp_path, monkeypat
 
 
 def test_read_json_does_not_retry_real_errors(tmp_path, monkeypatch):
+    """A missing file raises at once instead of being retried."""
     import batch_rpc
     monkeypatch.setattr(batch_rpc, "_ON_WINDOWS", True)
     monkeypatch.setattr(batch_rpc.time, "sleep", lambda s: pytest.fail("must not retry"))
@@ -197,11 +212,13 @@ def test_retry_sleep_does_not_hold_the_file_lock(tmp_path, monkeypatch):
     lock_free_during_sleep = []
 
     def flaky_replace(src, dst):
+        """Raise the queued Windows lock error before replacing normally."""
         if failures:
             raise failures.pop(0)
         return real_replace(src, dst)
 
     def sleep(seconds):
+        """Record whether the file's lock is free during the retry back-off."""
         lock = batch_rpc._lock_for(path)
         lock_free_during_sleep.append(lock.acquire(blocking=False))
         if lock_free_during_sleep[-1]:
@@ -242,6 +259,7 @@ def _flaky_replace(batch_rpc, failures: list):
     calls = []
 
     def replace(src, dst):
+        """Record the call, then raise a queued error or perform the real replace."""
         calls.append(dst)
         if failures:
             raise failures.pop(0)
@@ -251,6 +269,7 @@ def _flaky_replace(batch_rpc, failures: list):
 
 @pytest.mark.parametrize("winerror", [5, 32])  # ACCESS_DENIED, SHARING_VIOLATION
 def test_atomic_json_retries_transient_windows_lock(tmp_path, monkeypatch, winerror):
+    """Transient Windows lock errors are retried until the write succeeds."""
     import batch_rpc
     path = tmp_path / "progress.json"
     atomic_json(path, {"version": 1})
@@ -291,6 +310,7 @@ def test_atomic_json_persistent_lock_raises_and_keeps_old_document(tmp_path, mon
     (True, FileNotFoundError(2, "No such file or directory")),
 ])
 def test_atomic_json_does_not_retry_non_transient_errors(tmp_path, monkeypatch, on_windows, error):
+    """Non-transient errors are raised on the first attempt and the old document is kept."""
     import batch_rpc
     if isinstance(error, str):
         error = _win_error(int(error.split("-")[1]))
@@ -308,6 +328,7 @@ def test_atomic_json_does_not_retry_non_transient_errors(tmp_path, monkeypatch, 
 
 
 def test_progress_html_escapes_untrusted_text():
+    """Job names and messages are HTML-escaped in the progress view."""
     html = progress_html([{"name": "<script>", "job_id": "id", "status": "RUNNING",
                            "percent": 30, "message": "<img src=x>"}])
     assert "<script>" not in html
@@ -316,6 +337,7 @@ def test_progress_html_escapes_untrusted_text():
 
 
 def test_broker_approved_command_runs_in_host_sandbox(tmp_path):
+    """An approved request runs in the sandbox with the host's 60 s timeout, not the worker's."""
     from batch_manager import Job
     from subprocess import CompletedProcess
     manager = BatchManager(tmp_path)
@@ -382,6 +404,7 @@ def test_two_job_default_and_canonical_quickdelivery(tmp_path):
 
 @pytest.mark.parametrize("count", [0, -1, 4, 2.5, "2", True])
 def test_bad_batch_size_rejected_without_side_effects(tmp_path, count):
+    """Invalid job counts raise ValueError before any job or folder is created."""
     manager = BatchManager(tmp_path)
     with pytest.raises(ValueError, match="Job count"):
         manager.start_demo(count)
@@ -390,6 +413,7 @@ def test_bad_batch_size_rejected_without_side_effects(tmp_path, count):
 
 
 def test_three_job_mode_remains_available(tmp_path):
+    """Requesting three jobs launches all three demo projects in order."""
     manager = BatchManager(tmp_path)
     with patch.object(manager, "_run_job", lambda job: None):
         ids = manager.start_demo(3)
@@ -408,6 +432,7 @@ def test_all_demo_jobs_use_exact_spec_files(tmp_path):
 
 
 def test_demo_spec_files_have_expected_requirement_counts():
+    """Each demo spec contains the expected number of numbered requirements."""
     from agents.requirements_validator import extract_requirements
     expected = {"QuickDelivery": 11, "BudgetMaster": 7, "GroupChat": 7}
     for name, path in DEMO_PROJECTS:
@@ -429,6 +454,7 @@ def test_batches_are_isolated_and_history_is_retained(tmp_path):
     manager = BatchManager(tmp_path)
 
     def finish_worker(job):
+        """Stand-in for _run_job that marks the job completed."""
         job.status = "COMPLETED"
 
     with patch.object(manager, "_run_job", finish_worker):
@@ -447,6 +473,7 @@ def test_batches_are_isolated_and_history_is_retained(tmp_path):
 
 
 def test_latest_batch_is_none_before_any_generation(tmp_path):
+    """A new manager has no latest batch and no jobs."""
     manager = BatchManager(tmp_path)
     assert manager.latest_batch_id is None
     assert manager.snapshot() == []

@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """QuickDelivery domain MCP server (distinct from the AI Coder MCP server)."""
 from mcp.server.fastmcp import FastMCP
 from quickdelivery import service

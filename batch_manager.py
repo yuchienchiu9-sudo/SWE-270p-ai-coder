@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """Local three-job concurrent container manager and host-owned sandbox broker.
 
 Each trusted Worker gets its own container and directory. A separate host
@@ -53,6 +57,7 @@ def allowed_verification_args(args: list[str]) -> bool:
 
 @dataclass
 class Job:
+    """State of one demo generation job tracked by the BatchManager."""
     job_id: str
     name: str
     folder: Path
@@ -65,6 +70,7 @@ class BatchManager:
     """Demo manager starts all jobs without an application-level queue."""
 
     def __init__(self, root: Path = BATCH_ROOT):
+        """Create an empty manager whose job folders live under root."""
         self.root = Path(root)
         self.jobs: dict[str, Job] = {}
         self.latest_batch_id: str | None = None
@@ -125,6 +131,7 @@ class BatchManager:
         atomic_json(response, payload)
 
     def _broker(self, job: Job, stop: threading.Event):
+        """Poll the job's control folder and serve worker RPC requests until stop is set."""
         control = job.folder / "control"
         while not stop.is_set():
             for request in sorted(control.glob("request_*.json")):
@@ -132,6 +139,7 @@ class BatchManager:
             stop.wait(0.08)
 
     def _run_job(self, job: Job):
+        """Run one job's worker container (20 minute limit) with its sandbox broker, then record the final status."""
         from dotenv import load_dotenv
         load_dotenv(PROJECT_ROOT / ".env")
         key = os.getenv("GEMINI_API_KEY")
@@ -176,6 +184,7 @@ class BatchManager:
             broker.join(timeout=2)
 
     def progress(self, job_id: str) -> dict:
+        """Return the worker's progress.json, or a fallback built from the job's status if it is missing or unreadable."""
         job = self.jobs[job_id]
         path = job.folder / "progress.json"
         if path.exists():
@@ -202,6 +211,7 @@ class BatchManager:
         return rows
 
     def inspect(self, job_id: str) -> tuple[dict, dict, str]:
+        """Return the latest run's execution trace, LLM usage and the last 25 worker log lines."""
         if job_id not in self.jobs:
             return {}, {}, ""
         folder = self.jobs[job_id].folder

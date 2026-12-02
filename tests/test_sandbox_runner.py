@@ -13,10 +13,12 @@ import sandbox_runner as sandbox
 
 
 def test_docker_default_and_resource_limits(monkeypatch, tmp_path):
+    """Docker is the default runner, with resource limits, a read-only mount and no API key."""
     monkeypatch.delenv(sandbox.RUNNER_ENV, raising=False)
     observed = {}
 
     def fake_run(cmd, **kwargs):
+        """Capture the docker command instead of running it."""
         observed.update(cmd=cmd, kwargs=kwargs)
         return subprocess.CompletedProcess(cmd, 0, "ok", "")
 
@@ -34,9 +36,11 @@ def test_docker_default_and_resource_limits(monkeypatch, tmp_path):
 
 
 def test_no_docker_fails_closed(monkeypatch, tmp_path):
+    """A missing Docker CLI raises SandboxUnavailable instead of running on the host."""
     monkeypatch.delenv(sandbox.RUNNER_ENV, raising=False)
 
     def missing(*args, **kwargs):
+        """Simulate the docker executable not being installed."""
         raise FileNotFoundError("docker")
 
     monkeypatch.setattr(subprocess, "run", missing)
@@ -45,6 +49,7 @@ def test_no_docker_fails_closed(monkeypatch, tmp_path):
 
 
 def test_docker_launch_error_fails_closed(monkeypatch, tmp_path):
+    """A Docker launch error (exit 125) raises SandboxUnavailable."""
     monkeypatch.delenv(sandbox.RUNNER_ENV, raising=False)
     monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 125, "", "image not found"))
     with pytest.raises(sandbox.SandboxUnavailable, match="could not start"):
@@ -52,17 +57,20 @@ def test_docker_launch_error_fails_closed(monkeypatch, tmp_path):
 
 
 def test_bad_mode_rejected(monkeypatch, tmp_path):
+    """An unknown runner mode is rejected."""
     monkeypatch.setenv(sandbox.RUNNER_ENV, "unknown")
     with pytest.raises(sandbox.SandboxUnavailable, match="Invalid"):
         sandbox.run_generated_python(tmp_path, ["-m", "pytest"])
 
 
 def test_host_mode_is_explicit_and_strips_secret_env(monkeypatch, tmp_path):
+    """Host mode must be opted into explicitly and removes GEMINI_API_KEY from the environment."""
     monkeypatch.setenv(sandbox.RUNNER_ENV, "host")
     monkeypatch.setenv("GEMINI_API_KEY", "sensitive")
     captured = {}
 
     def fake_run(cmd, **kwargs):
+        """Capture the host command and its environment instead of running it."""
         captured.update(cmd=cmd, env=kwargs["env"])
         return subprocess.CompletedProcess(cmd, 0, "ok", "")
 
@@ -73,6 +81,7 @@ def test_host_mode_is_explicit_and_strips_secret_env(monkeypatch, tmp_path):
 
 
 def test_normal_test_failure_is_not_sandbox_failure(monkeypatch, tmp_path):
+    """A failing pytest run is returned normally, not reported as a sandbox failure."""
     monkeypatch.delenv(sandbox.RUNNER_ENV, raising=False)
     monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "FAILED", ""))
     result = sandbox.run_generated_python(tmp_path, ["-m", "pytest"])
@@ -80,10 +89,12 @@ def test_normal_test_failure_is_not_sandbox_failure(monkeypatch, tmp_path):
 
 
 def test_timeout_triggers_container_cleanup(monkeypatch, tmp_path):
+    """A timed-out container is force-removed and the timeout is re-raised."""
     monkeypatch.delenv(sandbox.RUNNER_ENV, raising=False)
     commands = []
 
     def fake_run(cmd, **kwargs):
+        """Time out the docker run call; let the cleanup call succeed."""
         commands.append(cmd)
         if cmd[:2] == ["docker", "run"]:
             raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])

@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """Two scoped LLM specialists using live MCP results, not invented menu data."""
 from llm import generate_json
 from quickdelivery.mcp_client import call_tools

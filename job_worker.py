@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """One independent containerized AI Coder generation job (no UI)."""
 import asyncio
 import json
@@ -12,6 +16,7 @@ ROOT = Path(os.environ.get("AI_CODER_JOB_DIR", "/job"))
 
 
 def progress(message: str, *, status: str = "RUNNING", percent: int = 0, result=None):
+    """Atomically write the job's progress.json (plus run ID and success when result is given) and print message."""
     payload = {"status": status, "percent": percent, "message": message}
     if result:
         payload.update({"run_id": result.get("run_id"), "success": result.get("success")})
@@ -20,6 +25,7 @@ def progress(message: str, *, status: str = "RUNNING", percent: int = 0, result=
 
 
 async def main():
+    """Run the MCP pipeline on spec.md, reporting progress per stage; return 0 on verified success, else 1."""
     requirements = (ROOT / "spec.md").read_text(encoding="utf-8")
     progress("Starting MCP pipeline", percent=1)
     final_result = None

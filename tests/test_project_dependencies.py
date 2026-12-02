@@ -22,6 +22,7 @@ SYMLINK_UNSUPPORTED_ERRNOS = {errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP}
 
 
 def test_project_specific_images_are_deterministic(tmp_path):
+    """Projects with different approved extras map to different, reproducible image tags."""
     quick = tmp_path / "quick"
     budget = tmp_path / "budget"
     quick.mkdir()
@@ -40,12 +41,14 @@ def test_project_specific_images_are_deterministic(tmp_path):
     "requests", "-r other.txt", "matplotlib>=1", "matplotlib; python_version>'3'",
 ])
 def test_unapproved_dependencies_fail_closed(tmp_path, spec):
+    """Unknown packages, URLs, editable installs, includes, ranges and markers are rejected."""
     (tmp_path / "requirements.txt").write_text(spec + "\n")
     with pytest.raises(DependencyNotApproved):
         resolve_dependencies(tmp_path)
 
 
 def test_build_approved_image_once_and_use_in_docker_run(monkeypatch, tmp_path):
+    """An approved extra builds its image once and both runs use it with network disabled."""
     (tmp_path / "requirements.txt").write_text("matplotlib\n")
     commands = []
     monkeypatch.delenv("AI_CODER_BROKER_DIR", raising=False)
@@ -53,6 +56,7 @@ def test_build_approved_image_once_and_use_in_docker_run(monkeypatch, tmp_path):
     monkeypatch.setattr(sandbox_runner, "_BUILT_IMAGES", set())
 
     def fake_run(cmd, **kwargs):
+        """Record docker commands; report the image as missing so it is built."""
         commands.append(cmd)
         if cmd[:3] == ["docker", "image", "inspect"]:
             return subprocess.CompletedProcess(cmd, 1, "", "not found")
@@ -72,6 +76,7 @@ def test_build_approved_image_once_and_use_in_docker_run(monkeypatch, tmp_path):
 
 
 def test_bad_dependency_never_starts_container(monkeypatch, tmp_path):
+    """An unapproved package is rejected before any docker command runs."""
     (tmp_path / "requirements.txt").write_text("evil-private-package\n")
     monkeypatch.delenv("AI_CODER_BROKER_DIR", raising=False)
     monkeypatch.delenv("AI_CODER_RUNNER", raising=False)
@@ -116,18 +121,21 @@ def test_symlink_rejection_does_not_need_os_symlink_support(tmp_path, monkeypatc
 
 
 def test_oversized_manifest_rejected(tmp_path):
+    """A manifest larger than 4 KiB is rejected."""
     (tmp_path / "requirements.txt").write_bytes(b"#" * 4097)
     with pytest.raises(DependencyNotApproved, match="4 KiB"):
         resolve_dependencies(tmp_path)
 
 
 def test_manifest_at_size_limit_is_accepted(tmp_path):
+    """A manifest of exactly 4 KiB is still accepted."""
     # write_bytes avoids Windows newline translation changing the file size.
     (tmp_path / "requirements.txt").write_bytes(b"#" * 4096)
     assert resolve_dependencies(tmp_path) == ()
 
 
 def test_explicit_unapproved_version_rejected(tmp_path):
+    """A pinned version that differs from the approved pin is rejected."""
     (tmp_path / "requirements.txt").write_text("matplotlib==0.1\n")
     with pytest.raises(DependencyNotApproved, match="Unapproved version"):
         resolve_dependencies(tmp_path)

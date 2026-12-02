@@ -15,9 +15,11 @@ from execution_trace import ExecutionTrace
 def test_successful_tool_call_and_persistence(tmp_path):
     """Successful calls retain their result and appear in the run JSON."""
     async def fake_call(session, name, **kwargs):
+        """Fake MCP call that always succeeds."""
         return {"ok": True, "result": "ready"}
 
     async def run():
+        """Run the async scenario and its assertions."""
         trace = ExecutionTrace()
         result = await trace.call(fake_call, None, "create_run", requirements="private")
         assert result["result"] == "ready"
@@ -36,9 +38,11 @@ def test_successful_tool_call_and_persistence(tmp_path):
 def test_failed_call_is_persisted_and_original_error_reraised(tmp_path):
     """Record exceptions even if the pipeline ends before its final result."""
     async def fail(session, name, **kwargs):
+        """Fake MCP call that raises an error containing sensitive text."""
         raise RuntimeError("secret error details")
 
     async def run():
+        """Run the async scenario and its assertions."""
         trace = ExecutionTrace()
         trace.set_run_folder(tmp_path)
         with pytest.raises(RuntimeError, match="secret error details"):
@@ -53,9 +57,11 @@ def test_failed_call_is_persisted_and_original_error_reraised(tmp_path):
 def test_mcp_success_can_have_failed_test_result():
     """pytest may report failed assertions without an MCP protocol failure."""
     async def fake(session, name, **kwargs):
+        """Fake MCP call that returns a canned result."""
         return {"ok": False, "passed": 1, "failed": 2}
 
     async def run():
+        """Run the async scenario and its assertions."""
         trace = ExecutionTrace()
         await trace.call(fake, None, "run_tests")
         event = trace.to_dict()["events"][0]
@@ -67,9 +73,11 @@ def test_mcp_success_can_have_failed_test_result():
 def test_sensitive_arguments_are_not_recorded(tmp_path):
     """Requirements, API keys, and repair feedback must never enter a trace."""
     async def fake(session, name, **kwargs):
+        """Fake MCP call that returns a canned result."""
         return {"source": "sensitive returned source"}
 
     async def run():
+        """Run the async scenario and its assertions."""
         trace = ExecutionTrace()
         trace.set_run_folder(tmp_path)
         await trace.call(fake, None, "write_code", run_id="run_20261123_111111",
@@ -87,9 +95,11 @@ def test_sensitive_arguments_are_not_recorded(tmp_path):
 def test_per_run_instances_do_not_mix_events():
     """Separate instances retain independent call histories."""
     async def fake(session, name, **kwargs):
+        """Fake MCP call that returns a canned result."""
         return "ok"
 
     async def run():
+        """Run the async scenario and its assertions."""
         first, second = ExecutionTrace(), ExecutionTrace()
         await first.call(fake, None, "plan")
         await second.call(fake, None, "write_tests")

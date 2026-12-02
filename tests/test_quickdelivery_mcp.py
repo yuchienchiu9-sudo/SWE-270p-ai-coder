@@ -1,3 +1,7 @@
+# Name: Yu-Chien Chiu
+# Student ID: 56176405
+# Name: Mars Huang
+# Student ID: 79666292
 """Real stdio MCP transport smoke test, requires project's mcp dependency."""
 import asyncio
 import pytest
@@ -6,6 +10,7 @@ pytest.importorskip("mcp")
 
 
 def test_domain_tools_over_real_mcp(tmp_path, monkeypatch):
+    """Domain tools return correct results over a real stdio MCP session."""
     monkeypatch.setenv("QUICKDELIVERY_DB", str(tmp_path / "qd.db"))
     from quickdelivery.mcp_client import call_tools
 

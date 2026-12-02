@@ -21,6 +21,7 @@ if "qd_trace" not in st.session_state:
 
 
 def tool(name, **arguments):
+    """Call a QuickDelivery MCP tool, record its trace in the session state and return the result."""
     result, trace = call_tool(name, **arguments)
     st.session_state.qd_trace.extend(trace)
     return result
